@@ -57,6 +57,10 @@ EMBEDDING_MODEL = _env("EMBEDDING_MODEL", "text-embedding-3-small")  # used when
 PAST_FIXES_TOP_K = int(_env("PAST_FIXES_TOP_K", "3"))
 # Tune on real data: same-domain payroll text scores ~0.4 even when unrelated
 PAST_FIXES_MIN_SIMILARITY = float(_env("PAST_FIXES_MIN_SIMILARITY", "0.50"))
+# Hybrid search: also rank by BM25 keywords (exact object names like GPIN_TDS_RULE), fused with
+# the vector ranking by Reciprocal Rank Fusion. false = vector search only.
+PAST_FIXES_HYBRID = _flag("PAST_FIXES_HYBRID", True)
+RRF_K = int(_env("RRF_K", "60"))
 
 # Self-healing for "object not found" failures (Playwright)
 SELF_HEAL_ENABLED = _flag("SELF_HEAL_ENABLED", True)

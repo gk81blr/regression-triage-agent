@@ -8,8 +8,9 @@ and with different object names, so we search by meaning, not by exact names.
            → one "case" per bug (title + problem + root cause + solution + objects)
            → masked → embedded → ChromaDB, with metadata {image, product, bug, mtime}
            Only new or changed documents are embedded (modified-time check), like bug_index.
-  Search:  error + instance-log error lines + test descriptions → embed → nearest cases,
-           filtered to the same product and to images older than the current one.
+  Search:  error + instance-log error lines + test descriptions, filtered to the same product and
+           to images older than the current one. Hybrid by default (PAST_FIXES_HYBRID): vector
+           ranking + BM25 keyword ranking, fused with Reciprocal Rank Fusion (see hybrid.py).
 
 Results are REFERENCE material: they may shape the suggested fix, never the root-cause evidence.
 """
@@ -17,8 +18,8 @@ Results are REFERENCE material: they may shape the suggested fix, never the root
 import re
 from pathlib import Path
 
-from . import config
-from .bug_index import _find_child, _find_doc
+from . import config, hybrid
+from .bug_index import _find_child, _find_doc, extract_objects
 from .docreader import WordReader
 from .masking import mask
 
@@ -141,16 +142,68 @@ def find_similar(image: int | None, product: str, query_text: str) -> dict:
         if col.count() == 0:
             out["note"] = "No older-image documents to search."
             return out
-        res = col.query(query_embeddings=_embed([mask(query_text)[:6000]]),
-                        n_results=config.PAST_FIXES_TOP_K, where=where,
-                        include=["documents", "metadatas", "distances"])
-        for doc, meta, dist in zip(res["documents"][0], res["metadatas"][0], res["distances"][0]):
-            similarity = round(1 - dist, 3)
-            if similarity >= config.PAST_FIXES_MIN_SIMILARITY:
-                out["matches"].append({"bug": meta["bug"], "image": meta["image"], "title": meta.get("title", ""),
-                                       "similarity": similarity, "case": doc})
+        query = mask(query_text)[:6000]
+        if config.PAST_FIXES_HYBRID:
+            out["matches"] = _hybrid_search(col, where, query)
+        else:
+            res = col.query(query_embeddings=_embed([query]),
+                            n_results=config.PAST_FIXES_TOP_K, where=where,
+                            include=["documents", "metadatas", "distances"])
+            for doc, meta, dist in zip(res["documents"][0], res["metadatas"][0], res["distances"][0]):
+                similarity = round(1 - dist, 3)
+                if similarity >= config.PAST_FIXES_MIN_SIMILARITY:
+                    out["matches"].append({"bug": meta["bug"], "image": meta["image"], "title": meta.get("title", ""),
+                                           "similarity": similarity, "case": doc, "retrieval": "semantic"})
         if not out["matches"]:
             out["note"] = "No sufficiently similar past fix found."
     except Exception as e:  # noqa: BLE001 — reference material must never break the triage
         out["note"] = f"Past-fix search failed: {type(e).__name__}: {e}"
     return out
+
+
+def _hybrid_search(col, where: dict, query: str) -> list[dict]:
+    """Semantic ranking + BM25 ranking over the same filtered cases, fused with RRF.
+
+    A case is kept if its vector similarity clears PAST_FIXES_MIN_SIMILARITY, or if BM25 ranks it
+    on a shared object name (e.g. GPIN_TDS_RULE): an exact object match is strong evidence even
+    when the wording differs. Common words alone never let a case through.
+    """
+    pool = col.get(where=where, include=["documents", "metadatas"])
+    if not pool["ids"]:
+        return []
+    docs = dict(zip(pool["ids"], pool["documents"]))
+    metas = dict(zip(pool["ids"], pool["metadatas"]))
+
+    # 1) semantic: rank every candidate by cosine similarity
+    res = col.query(query_embeddings=_embed([query]), n_results=len(pool["ids"]), where=where,
+                    include=["distances"])
+    similarity = {i: round(1 - d, 3) for i, d in zip(res["ids"][0], res["distances"][0])}
+    semantic_rank = sorted(similarity, key=similarity.get, reverse=True)
+
+    # 2) keyword: BM25 over the same cases
+    ids = list(docs)
+    bm25_scores = dict(zip(ids, hybrid.BM25([docs[i] for i in ids]).scores(query)))
+    keyword_rank = [i for i in sorted(ids, key=bm25_scores.get, reverse=True) if bm25_scores[i] > 0]
+
+    # 3) fuse by rank position
+    fused = hybrid.rrf([semantic_rank, keyword_rank], k=config.RRF_K)
+
+    query_objects = {o.upper() for o in extract_objects(query)}
+    matches = []
+    for doc_id in sorted(fused, key=fused.get, reverse=True):
+        sim = similarity.get(doc_id, 0.0)
+        shared = sorted(query_objects & {o.upper() for o in extract_objects(docs[doc_id])})
+        semantic_ok = sim >= config.PAST_FIXES_MIN_SIMILARITY
+        keyword_ok = bool(shared) and doc_id in keyword_rank
+        if not (semantic_ok or keyword_ok):
+            continue
+        meta = metas[doc_id]
+        matches.append({"bug": meta["bug"], "image": meta["image"], "title": meta.get("title", ""),
+                        "similarity": sim, "bm25": round(bm25_scores[doc_id], 3), "rrf": round(fused[doc_id], 4),
+                        "shared_objects": shared[:10],
+                        "retrieval": "semantic+keyword" if semantic_ok and keyword_ok
+                        else ("semantic" if semantic_ok else "keyword"),
+                        "case": docs[doc_id]})
+        if len(matches) >= config.PAST_FIXES_TOP_K:
+            break
+    return matches

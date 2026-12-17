@@ -132,6 +132,20 @@ Both read the shared folder directly — drop or update a `codechange.doc` and t
 (only new or changed documents are re-read / re-embedded). The vector store lives in `triage_data/chroma/`.
 Past fixes may shape the suggested fix but are never used as evidence of the cause.
 
+**Hybrid search (semantic + BM25).** Past fixes are found by two rankings fused together
+(`triage/hybrid.py`):
+
+- **Vector search** (embeddings in ChromaDB) finds a past fix described in different words.
+- **BM25 keyword search** finds exact tokens that embeddings blur: object names such as
+  `GPIN_TDS_RULE`, record names and error codes.
+- **Reciprocal Rank Fusion** merges the two by rank position (`1 / (60 + rank)` per list), so the
+  two score scales never need tuning.
+
+A case is kept if its vector similarity clears the cut-off, or if it shares an exact object name with
+the error (common words alone never qualify). Each match reports `similarity`, `bm25`, `rrf`,
+`shared_objects` and `retrieval` (`semantic`, `keyword` or `semantic+keyword`). Tests:
+`pytest tests/test_hybrid.py` (no API key needed).
+
 | Setting | Default | Meaning |
 |---|---|---|
 | `PAST_FIXES_ENABLED` | `true` | Turn the past-fix search on/off |
@@ -139,6 +153,8 @@ Past fixes may shape the suggested fix but are never used as evidence of the cau
 | `EMBEDDING_MODEL` | `text-embedding-3-small` | Embedding model when provider is `openai` |
 | `PAST_FIXES_TOP_K` | `3` | Past fixes retrieved per issue |
 | `PAST_FIXES_MIN_SIMILARITY` | `0.50` | Cut-off (0–1); tune on real data |
+| `PAST_FIXES_HYBRID` | `true` | Fuse BM25 keyword ranking with vector ranking; `false` = vector only |
+| `RRF_K` | `60` | Reciprocal Rank Fusion constant |
 
 Sample older-image documents: `python scripts/make_past_fixes_docs.py` (creates `pi55`).
 
