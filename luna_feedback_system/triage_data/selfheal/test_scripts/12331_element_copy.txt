@@ -1,0 +1,6 @@
+TEST: 12331
+PAGE: GP_PIN
+
+STEP 10  Set id=GP_PIN_PIN_NM$0 value='BASIC_COPY'
+STEP 20  Set id=GP_PIN_DESCR$0 value='Copy of basic pay'
+STEP 30  Click id=#ICSave

@@ -1,0 +1,7 @@
+TEST: 12323
+PAGE: GP_PIN
+
+STEP 10  Set id=GP_PIN_PIN_NUM$0 value='50001'
+STEP 20  Set id=GP_PIN_PIN_NM$0 value='BASIC'
+STEP 30  Verify id=GP_PIN_PIN_NM$0 equals 'BASIC'
+STEP 40  Click id=#ICSave

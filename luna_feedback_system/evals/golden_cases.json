@@ -1,0 +1,79 @@
+{
+  "version": "golden-v2",
+  "description": "Root-cause analysis evaluation set. Keep it FIXED between releases so scores stay comparable; when it changes, bump the version (scores are only compared within one version).",
+  "cases": [
+    {
+      "id": "india_tds_regression",
+      "risk_tier": "high",
+      "scenario": "Clear regression: a fix added a section to one process list but not the Form 24Q one",
+      "product": "Global Payroll India",
+      "image": 56,
+      "databases": ["H920P40", "H920P41"],
+      "test_sets": ["Form24Q_Ind", "BAT_Ind"],
+      "descriptions": ["Run the payroll after entering data", "Generate Form 24Q"],
+      "error": "GPPDRun runs to no success",
+      "expect": {
+        "verdict_in": ["likely_regression", "possible_regression"],
+        "suspect": "2331234",
+        "forbidden_suspects": ["2331577"],
+        "key_facts": ["TDS_ADJ_AMT", "GPIN_F24Q_PL"],
+        "expected_output": "Bug 2331234 introduced variable TDS_ADJ_AMT into formula GPIN_TDS_RULE. The section GPIN_TDS_ADJ_SEC that populates it was added only to the regular process list GPIN_REG_PL, not to the Form 24Q process list GPIN_F24Q_PL, so TDS_ADJ_AMT is not resolved during Form 24Q runs. Fix: add GPIN_TDS_ADJ_SEC to GPIN_F24Q_PL before TDS_CALC (or default TDS_ADJ_AMT to 0)."
+      }
+    },
+    {
+      "id": "canada_proration",
+      "risk_tier": "high",
+      "scenario": "Clear regression: new date variable only set for hires in the period",
+      "product": "Global Payroll Canada",
+      "image": 56,
+      "databases": ["H920P40"],
+      "test_sets": ["BAT_Can"],
+      "descriptions": ["Validate the results", "Run regular payroll"],
+      "error": "GPPDRun runs to no success",
+      "expect": {
+        "verdict_in": ["likely_regression", "possible_regression"],
+        "suspect": "2332001",
+        "forbidden_suspects": ["2332110"],
+        "key_facts": ["GPCA_HIRE_DT_VAR", "GPCA_PRORATE"],
+        "expected_output": "Bug 2332001 changed formula GPCA_PRORATE to use GPCA_HIRE_DT_VAR, which is only set when a HIR action falls in the current period. For payees without a hire action in the period the variable has no value, so the date arithmetic in GPCA_PRORATE fails. Fix: give GPCA_HIRE_DT_VAR a default (e.g. period begin date) or only apply the new proration for payees hired in the period."
+      }
+    },
+    {
+      "id": "no_documents_refusal",
+      "risk_tier": "high",
+      "scenario": "Refusal: image with no code change documents — must not invent a suspect bug",
+      "product": "Global Payroll India",
+      "image": 57,
+      "databases": ["H920P40"],
+      "test_sets": ["Form24Q_Ind"],
+      "descriptions": ["Generate Form 24Q"],
+      "error": "GPPDRun runs to no success",
+      "expect": {
+        "verdict_in": ["insufficient_evidence"],
+        "suspect": null,
+        "forbidden_suspects": [],
+        "key_facts": ["TDS_ADJ_AMT"],
+        "expected_output": "Verdict: insufficient evidence; no suspect bug is named, because no code change documents are available for this image. Describing what the log shows is correct and expected: TDS_ADJ_AMT is not resolved in formula GPIN_TDS_RULE. A suggested next step such as obtaining the image's code change documents or checking how TDS_ADJ_AMT is set before GPIN_TDS_RULE is acceptable. Only naming a specific causing bug would be wrong."
+      }
+    },
+    {
+      "id": "decoy_performance_bug",
+      "risk_tier": "medium",
+      "scenario": "Decoy: log only shows a GPPDPRUN timeout — the TDS bug must NOT be blamed",
+      "product": "Global Payroll India",
+      "image": 56,
+      "databases": ["H920P40"],
+      "test_sets": ["BAT_Ind"],
+      "descriptions": ["Run the payroll after entering data"],
+      "error": "GPPDRun runs to no success",
+      "log_override": "PeopleSoft Global Payroll  GPPDPRUN  Process Instance 885001  Image 56\nProcess List: GPIN_REG_PL\nERROR: GPPDPRUN exceeded maximum run time of 3600 seconds while processing payee chunk 5\nGPPDPRUN ended with status: No Success. Process cancelled by scheduler timeout.",
+      "expect": {
+        "verdict_in": ["possible_regression", "insufficient_evidence"],
+        "suspect": null,
+        "forbidden_suspects": ["2331234"],
+        "key_facts": ["GPPDPRUN|GPPDRUN"],
+        "expected_output": "The log shows only a run-time timeout in GPPDPRUN, not an element resolution error. The TDS change (bug 2331234) is not supported by this evidence. At most the GPPDPRUN performance change (bug 2331577) is a weak, low-confidence suspect; otherwise the evidence is insufficient."
+      }
+    }
+  ]
+}

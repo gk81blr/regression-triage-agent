@@ -1,0 +1,9 @@
+PeopleSoft Global Payroll  GPPDPRUN  Process Instance 884512  Image 56
+Run Control: F24Q_JUN  Calendar Group: IND_F24Q_2026M06  Process List: GPIN_F24Q_PL
+Processing payee EMPLID=IN00417 Name: Arjun Mehta  PAN ABCDE1234F  Gross 85,400.00
+Section TDS_CALC  Formula GPIN_TDS_RULE
+ERROR: Element TDS_ADJ_AMT not resolved for payee EMPLID=IN00417 in formula GPIN_TDS_RULE
+ERROR: Payee calculation aborted. Element resolution failure (GP error 2108)
+Processing payee EMPLID=IN00418  Gross 92,150.00
+ERROR: Element TDS_ADJ_AMT not resolved for payee EMPLID=IN00418 in formula GPIN_TDS_RULE
+GPPDPRUN ended with status: No Success. 412 payees in error.

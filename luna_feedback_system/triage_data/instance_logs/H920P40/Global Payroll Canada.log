@@ -1,0 +1,7 @@
+PeopleSoft Global Payroll  GPPDPRUN  Process Instance 884530  Image 56
+Process List: GPCA_REG_PL  Calendar Group: CAN_2026M06
+Processing payee EMPLID=CA01177 Name: Emily Tran  SIN 123-456-789  Gross 6,250.00
+Formula GPCA_PRORATE
+ERROR: Variable GPCA_HIRE_DT_VAR has no value for payee EMPLID=CA01177 (no HIR action in period)
+ERROR: Date arithmetic on null value in formula GPCA_PRORATE
+GPPDPRUN ended with status: No Success. 300 payees in error.

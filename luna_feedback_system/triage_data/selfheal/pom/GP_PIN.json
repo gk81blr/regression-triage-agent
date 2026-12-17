@@ -1,0 +1,63 @@
+{
+  "page": "GP_PIN",
+  "created_image": 55,
+  "elements": {
+    "pin_number": {
+      "id": "GP_PIN_PIN_NUM$0",
+      "name": "GP_PIN_PIN_NUM$0",
+      "tag": "input",
+      "type": "text",
+      "label": "PIN Number",
+      "title": "",
+      "row": "0",
+      "verified_image": 55,
+      "verified_at": "2026-11-11T14:06:05"
+    },
+    "element_name": {
+      "id": "GP_PIN_PIN_NM$0",
+      "name": "GP_PIN_PIN_NM$0",
+      "tag": "input",
+      "type": "text",
+      "label": "Element Name",
+      "title": "",
+      "row": "0",
+      "verified_image": 55,
+      "verified_at": "2026-11-11T14:06:05"
+    },
+    "description": {
+      "id": "GP_PIN_DESCR$0",
+      "name": "GP_PIN_DESCR$0",
+      "tag": "input",
+      "type": "text",
+      "label": "Description",
+      "title": "",
+      "row": "0",
+      "verified_image": 55,
+      "verified_at": "2026-11-11T14:06:05"
+    },
+    "element_type": {
+      "id": "GP_PIN_PIN_TYPE$0",
+      "name": "GP_PIN_PIN_TYPE$0",
+      "tag": "select",
+      "type": "select-one",
+      "label": "Element Type",
+      "title": "",
+      "row": "0",
+      "verified_image": 55,
+      "verified_at": "2026-11-11T14:06:05"
+    },
+    "save": {
+      "id": "#ICSave",
+      "name": "#ICSave",
+      "tag": "input",
+      "type": "button",
+      "label": "Save",
+      "title": "",
+      "row": "",
+      "verified_image": 55,
+      "verified_at": "2026-11-11T14:06:05"
+    }
+  },
+  "captured_image": 55,
+  "captured_at": "2026-11-11T14:06:05"
+}

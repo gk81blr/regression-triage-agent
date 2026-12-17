@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test-Failure Triage</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1d2330; --muted: #5f6b7a; --line: #e2e6ec;
+    --accent: #2f5bd3; --accent-soft: #e8eefc;
+    --app: #c0392b; --app-soft: #fbeae8; --env: #b9770e; --env-soft: #fdf3e2;
+    --tw: #1e7d5a; --tw-soft: #e4f4ed; --unc: #6b7280; --unc-soft: #eef0f3;
+    --ok: #1e7d5a; --warn: #b9770e; --code: #f1f3f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --card: #1b2029; --text: #e6e9ef; --muted: #9aa4b2; --line: #2b323e;
+      --accent: #7aa2ff; --accent-soft: #1f2a44;
+      --app: #ff8a7a; --app-soft: #3a2220; --env: #f0b65a; --env-soft: #3a2f1c;
+      --tw: #5fd3a5; --tw-soft: #1b3329; --unc: #a3abb8; --unc-soft: #252b35;
+      --ok: #5fd3a5; --warn: #f0b65a; --code: #232a35;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; }
+  h1 span { color: var(--muted); font-weight: 400; font-size: 14px; margin-left: 8px; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--unc-soft); color: var(--muted); }
+  .badge.on { background: var(--tw-soft); color: var(--ok); }
+  .badge.off { background: var(--env-soft); color: var(--warn); }
+  main { padding: 20px 0 48px; }
+  .grid { display: grid; grid-template-columns: 340px 1fr; gap: 20px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .grid > * { min-width: 0; }   /* let columns shrink instead of overflowing on narrow screens */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 12px; }
+  .drop { display: block; border: 2px dashed var(--line); border-radius: 10px; padding: 22px 12px; text-align: center; cursor: pointer;
+          color: var(--muted); transition: border-color .15s, background .15s; }
+  .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop strong { color: var(--text); }
+  .file { margin-top: 10px; font-size: 13px; word-break: break-all; }
+  button { font: inherit; border: 0; border-radius: 8px; padding: 9px 14px; cursor: pointer; }
+  .primary { background: var(--accent); color: #fff; width: 100%; margin-top: 12px; }
+  .primary:disabled { opacity: .5; cursor: not-allowed; }
+  .ghost { background: transparent; color: var(--accent); padding: 4px 6px; }
+  .progress { margin-top: 12px; font-size: 13px; color: var(--muted); max-height: 220px; overflow: auto; }
+  .progress div { padding: 2px 0; }
+  .progress .last { color: var(--text); font-weight: 600; }
+  .err { color: var(--app); white-space: pre-wrap; font-size: 12px; }
+  .events { list-style: none; margin: 0; padding: 0; }
+  .events li { padding: 8px 10px; border-radius: 8px; cursor: pointer; display: flex; flex-wrap: wrap;
+               justify-content: space-between; gap: 2px 8px; }
+  .events li:hover { background: var(--accent-soft); }
+  .events li.sel { background: var(--accent-soft); outline: 1px solid var(--accent); }
+  .events small { color: var(--muted); }
+  .empty { color: var(--muted); text-align: center; padding: 40px 10px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .tile b { display: block; font-size: 24px; }
+  .tile span { color: var(--muted); font-size: 12px; }
+  .bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 6px 0 10px; background: var(--line); }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .c-app { background: var(--app); } .c-env { background: var(--env); } .c-tw { background: var(--tw); } .c-unc { background: var(--unc); }
+  .issue { border-left: 4px solid var(--app); }
+  .issue-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+  .issue-head h3 { margin: 0; font-size: 16px; }
+  .pill { font-size: 12px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+  .p-red { background: var(--app-soft); color: var(--app); } .p-amber { background: var(--env-soft); color: var(--env); }
+  .p-green { background: var(--tw-soft); color: var(--tw); } .p-grey { background: var(--unc-soft); color: var(--unc); }
+  .label { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 0 4px; }
+  .quote { background: var(--code); border-radius: 6px; padding: 6px 10px; font: 12.5px/1.45 Consolas, monospace;
+           margin: 4px 0; white-space: pre-wrap; word-break: break-word; }
+  ul.tight { margin: 4px 0; padding-left: 20px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  .tablewrap { overflow-x: auto; }
+  details summary { cursor: pointer; }
+  details pre { background: var(--code); border-radius: 6px; padding: 10px; white-space: pre-wrap; font-size: 12px; margin: 8px 0 0; }
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .toolbar select, .toolbar input { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line);
+                                    background: var(--card); color: var(--text); }
+  .note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  form.fb select, form.fb input, form.fb textarea, select.recls { font: inherit; font-size: 13px; padding: 6px 8px;
+    border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--text); width: 100%; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <h1>Test-Failure Triage <span>weekly regression → grouped problems → Jiras</span></h1>
+    <div class="badges" id="badges"><span class="badge">connecting…</span></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="grid">
+    <!-- left column -->
+    <div>
+      <div class="card">
+        <h2>1. Upload a test-run Excel</h2>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept=".xlsx,.xls" hidden>
+          <strong>Drop the .xlsx here</strong><br>or click to choose a file
+          <div class="file" id="fileName"></div>
+        </label>
+        <button class="primary" id="run" disabled>Run triage</button>
+        <div class="progress" id="progress"></div>
+      </div>
+
+      <div class="card">
+        <h2>2. Events</h2>
+        <ul class="events" id="events"><li class="empty">No events yet</li></ul>
+      </div>
+
+      <div class="card">
+        <h2>3. Self-healing review <span class="pill p-amber" id="pendingCount" style="display:none"></span></h2>
+        <div class="note" style="margin:0 0 8px">Proposed field-id fixes. Nothing changes until you approve.</div>
+        <div class="toolbar"><input id="reviewer" placeholder="Your name (required)" style="width:100%"></div>
+        <div id="queue"><div class="note">No proposals.</div></div>
+      </div>
+
+      <div class="card">
+        <h2>Links</h2>
+        <div class="note"><a href="/docs" target="_blank">API docs (Swagger)</a></div>
+        <div class="note" id="mdLink"></div>
+      </div>
+    </div>
+
+    <!-- right column -->
+    <div id="report">
+      <div class="card empty">Upload an event file, or pick a processed event on the left.</div>
+    </div>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CLS = {
+  "Application issue": ["c-app", "Application"], "Environment issue": ["c-env", "Environment"],
+  "Testware issue": ["c-tw", "Testware"], "Unclassified": ["c-unc", "Unclassified"],
+};
+let selected = null, polling = null;
+
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r.json();
+}
+
+// ── header badges ──────────────────────────────────────────────────────────
+async function loadHealth() {
+  try {
+    const h = await getJSON("/health");
+    $("badges").innerHTML =
+      `<span class="badge ${h.ai_enabled ? "on" : "off"}">AI ${h.ai_enabled ? "on · " + esc(h.llm_model) : "off (rule-based ranking)"}</span>` +
+      `<span class="badge ${h.jira_dry_run ? "on" : "off"}">Jira ${h.jira_dry_run ? "dry run" : "LIVE"}</span>`;
+  } catch { $("badges").innerHTML = `<span class="badge off">server not reachable</span>`; }
+}
+
+// ── upload ─────────────────────────────────────────────────────────────────
+const drop = $("drop"), input = $("file");
+function setFile(f) {
+  if (!f) return;
+  const dt = new DataTransfer(); dt.items.add(f); input.files = dt.files;
+  $("fileName").textContent = f.name; $("run").disabled = false;
+}
+input.addEventListener("change", () => setFile(input.files[0]));
+["dragenter", "dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", ev => setFile(ev.dataTransfer.files[0]));
+
+$("run").addEventListener("click", async () => {
+  const f = input.files[0]; if (!f) return;
+  $("run").disabled = true; $("progress").innerHTML = "<div>Uploading…</div>";
+  const fd = new FormData(); fd.append("file", f);
+  try {
+    const r = await fetch("/triage/events", { method: "POST", body: fd });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.detail || r.statusText);
+    pollStatus();
+  } catch (e) {
+    $("progress").innerHTML = `<div class="err">${esc(e.message)}</div>`; $("run").disabled = false;
+  }
+});
+
+function pollStatus() {
+  clearInterval(polling);
+  polling = setInterval(async () => {
+    const s = await getJSON("/triage/status").catch(() => null);
+    if (!s) return;
+    const lines = s.progress.map((p, i) => `<div class="${i === s.progress.length - 1 ? "last" : ""}">${esc(p)}</div>`).join("");
+    $("progress").innerHTML = lines || "<div>Starting…</div>";
+    $("progress").scrollTop = 1e6;
+    if (s.status === "completed" || s.status === "failed") {
+      clearInterval(polling); $("run").disabled = false;
+      if (s.status === "failed") $("progress").innerHTML += `<div class="err">${esc(s.error)}</div>`;
+      await loadEvents();
+      loadQueue();
+      if (s.events && s.events.length) openEvent(s.events[s.events.length - 1]);
+    }
+  }, 1200);
+}
+
+// ── events list ────────────────────────────────────────────────────────────
+async function loadEvents() {
+  const list = await getJSON("/triage/events").catch(() => []);
+  $("events").innerHTML = list.length ? list.map(e => `
+    <li data-ev="${esc(e.event_name)}" class="${e.event_name === selected ? "sel" : ""}">
+      <span><b>${esc(e.event_name)}</b><br><small>${esc(e.build || "")} · PI${esc(e.image)} · ${e.total_rows} rows → ${e.total_groups} groups</small></span>
+      <small>${esc((e.processed_at || "").replace("T", " "))}</small>
+    </li>`).join("") : `<li class="empty">No events yet</li>`;
+  document.querySelectorAll("#events li[data-ev]").forEach(li => li.addEventListener("click", () => openEvent(li.dataset.ev)));
+}
+
+// ── report ─────────────────────────────────────────────────────────────────
+async function openEvent(name) {
+  selected = name; loadEvents();
+  $("report").innerHTML = `<div class="card empty">Loading ${esc(name)}…</div>`;
+  try {
+    const [rep, jiras] = await Promise.all([
+      getJSON(`/triage/events/${encodeURIComponent(name)}`),
+      getJSON(`/triage/events/${encodeURIComponent(name)}/jiras`)]);
+    renderReport(rep, jiras);
+    $("mdLink").innerHTML = `<a href="/triage/events/${encodeURIComponent(name)}/report.md" target="_blank">Plain-text report (report.md)</a>`;
+  } catch (e) { $("report").innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+}
+
+function confPill(c) { return `<span class="pill ${c === "high" ? "p-red" : c === "medium" ? "p-amber" : "p-grey"}">${esc(c)} confidence</span>`; }
+function verdictPill(v) {
+  const map = { likely_regression: "p-red", possible_regression: "p-amber", insufficient_evidence: "p-grey",
+                ai_disabled: "p-grey", analyst_confirmed: "p-green" };
+  return `<span class="pill ${map[v] || "p-grey"}">${esc((v || "").replace(/_/g, " "))}</span>`;
+}
+
+function renderReport(r, jiras) {
+  const s = r.summary, by = s.by_classification || {};
+  const total = Object.values(by).reduce((a, v) => a + v.rows, 0) || 1;
+  const bar = Object.entries(by).map(([k, v]) =>
+    `<div class="${(CLS[k] || ["c-unc"])[0]}" style="width:${(v.rows / total * 100).toFixed(2)}%" title="${esc(k)}: ${v.rows} rows"></div>`).join("");
+  const legend = Object.entries(by).map(([k, v]) =>
+    `<span><span class="dot ${(CLS[k] || ["c-unc"])[0]}"></span>${esc((CLS[k] || [0, k])[1])}: ${v.groups} groups · ${v.rows} rows</span>`).join("");
+
+  const apps = (r.application_issues || []).map(a => {
+    const suspects = (a.suspects || []).map(sp => `
+      <div style="margin:8px 0">
+        <b>Bug ${esc(sp.bug)}</b> ${confPill(sp.confidence)}
+        <span class="pill ${sp.quotes_verified ? "p-green" : "p-amber"}">${sp.quotes_verified ? "quotes verified" : "quotes not verified"}</span>
+        <div>${esc(sp.reason)}</div>
+        ${sp.log_quote ? `<div class="quote">Log: ${esc(sp.log_quote)}</div>` : ""}
+        ${sp.doc_quote ? `<div class="quote">Code change doc: ${esc(sp.doc_quote)}</div>` : ""}
+      </div>`).join("");
+    const past = (a.similar_past_fixes || []).map(p => `<li>Bug ${esc(p.bug)} (PI${esc(p.image)}, similarity ${esc(p.similarity)}) — ${esc(p.title)}
+        ${(a.past_fixes_used || []).includes(p.bug) ? '<span class="pill p-green">used in fix</span>' : ""}</li>`).join("");
+    const ranking = (a.ranking || []).map(x => `${esc(x.bug)} (${x.score})`).join(" · ");
+    return `
+      <div class="card issue">
+        <div class="issue-head">
+          <h3>${esc(a.product)} — ${a.failures} failures</h3>
+          <span>${verdictPill(a.verdict)} <span class="pill p-grey">${esc(a.jira?.key)} · ${esc((a.jira?.action || "").replace("_", " "))}</span></span>
+        </div>
+        ${a.note ? `<div class="note">${esc(a.note)}</div>` : ""}
+        ${suspects ? `<div class="label">Suspect</div>${suspects}` : ""}
+        ${a.root_cause ? `<div class="label">Root cause</div><div>${esc(a.root_cause)}</div>` : ""}
+        ${a.suggested_fix ? `<div class="label">Suggested fix</div><div>${esc(a.suggested_fix)}</div>` : ""}
+        ${(a.verify_steps || []).length ? `<div class="label">Verify</div><ul class="tight">${a.verify_steps.map(v => `<li>${esc(v)}</li>`).join("")}</ul>` : ""}
+        ${past ? `<div class="label">Similar past fixes (reference)</div><ul class="tight">${past}</ul>` : ""}
+        ${ranking ? `<div class="note">Bugs in image ${esc(r.image)} ranked by evidence: ${ranking}</div>` : ""}
+        ${a.model ? `<div class="note">AI-generated (${esc(a.model)}) — verify before acting.</div>` : ""}
+        ${(a.learnings || []).length ? `<div class="label">Analyst learnings used as reference</div><ul class="tight">${
+          a.learnings.map(l => `<li>#${l.feedback_id} · ${esc(l.analyst)} · PI${esc(l.image)}: ${esc(l.root_cause)}
+            ${(a.learnings_used || []).includes(l.feedback_id) ? '<span class="pill p-green">used</span>' : ""}</li>`).join("")}</ul>` : ""}
+        ${(a.history || []).length ? `<div class="label">Analyst history for this problem</div><ul class="tight">${
+          a.history.slice(0, 5).map(h => `<li>${esc(h.created_at.replace("T", " ").slice(0, 16))} · ${esc(h.analyst)} ·
+            ${h.ai_verdict ? "AI " + esc(h.ai_verdict) : ""}${h.reclassify_to ? " · reclassified to " + esc(h.reclassify_to) : ""}
+            ${h.confirmed_bug ? " · bug " + esc(h.confirmed_bug) : ""}${h.root_cause ? ": " + esc(h.root_cause) : ""}</li>`).join("")}</ul>` : ""}
+        <details style="margin-top:12px"><summary><b>Analyst review</b> — confirm or correct this analysis</summary>
+          <form class="fb" data-fp="${esc(a.fingerprint)}" data-product="${esc(a.product)}" data-cls="${esc(a.classification)}"
+                data-error="${esc(a.error)}" data-suspect="${esc((a.suspects || [])[0]?.bug || "")}" style="display:grid;gap:8px;margin-top:8px">
+            <select name="ai_verdict"><option value="">AI analysis was…</option><option value="correct">Correct</option>
+              <option value="partly">Partly right</option><option value="wrong">Wrong</option></select>
+            <input name="confirmed_bug" placeholder="Confirmed bug number" value="${esc((a.suspects || [])[0]?.bug || "")}">
+            <textarea name="root_cause" rows="2" placeholder="Actual root cause (required if partly right / wrong)"></textarea>
+            <textarea name="fix" rows="2" placeholder="Actual fix"></textarea>
+            <select name="reclassify_to"><option value="">Classification is correct</option>
+              <option>Environment issue</option><option>Testware issue</option></select>
+            <input name="note" placeholder="Note (optional)">
+            <button class="primary" style="margin:0">Save analyst review</button>
+            <div class="note fbmsg"></div>
+          </form></details>
+      </div>`;
+  }).join("") || `<div class="card empty">No application issues in this event.</div>`;
+
+  const jiraRows = jiras.map((j, i) => `
+    <tr data-type="${esc(j.issue_type)}" data-text="${esc((j.summary + " " + j.priority).toLowerCase())}">
+      <td>${esc(j.key)}</td>
+      <td><span class="pill ${j.action === "create" ? "p-green" : "p-grey"}">${esc(j.action.replace("_", " "))}</span></td>
+      <td>${esc(j.issue_type)}</td>
+      <td><span class="pill ${j.priority === "Critical" ? "p-red" : j.priority === "High" ? "p-amber" : "p-grey"}">${esc(j.priority)}</span></td>
+      <td><details><summary>${esc(j.summary)}</summary><pre>${esc(j.description)}</pre></details>
+        ${j.reclassified && j.reclassified.to ? `<small>Reclassified by ${esc(j.reclassified.by)} (rules said ${esc(j.reclassified.from)})</small>` : ""}</td>
+      <td><select class="recls" data-fp="${esc(j.fingerprint)}" data-cls="${esc(j.classification)}"
+                  data-error="${esc(j.error)}" data-product="${esc(j.product)}">
+            <option value="">${esc((j.classification || "").replace(" issue", ""))}</option>
+            ${["Application issue", "Environment issue", "Testware issue"].filter(c => c !== j.classification)
+              .map(c => `<option value="${c}">→ ${c.replace(" issue", "")}</option>`).join("")}
+          </select><div class="note reclsmsg"></div></td>
+    </tr>`).join("");
+
+  const heal = (r.self_healing || []).map(h => `
+    <tr>
+      <td><code>${esc(h.old_id)}</code>${h.old_label ? `<br><small>${esc(h.old_label)}</small>` : ""}</td>
+      <td><span class="pill ${HEAL[h.status] || "p-grey"}">${esc(HEAL_TEXT[h.status] || h.status.replace(/_/g, " "))}</span>
+          ${h.proposal_id ? `<br><small>proposal #${h.proposal_id}</small>` : ""}</td>
+      <td>${h.new_id ? `<code>${esc(h.new_id)}</code>` : "—"}</td>
+      <td>${esc(h.page || "—")}${h.element ? `<br><small>${esc(h.element)}</small>` : ""}</td>
+      <td>${h.score ?? "—"}</td>
+      <td>${(h.scripts || []).map(esc).join("<br>") || "—"}</td>
+      <td><small>${esc(h.reason || "")}</small></td>
+    </tr>`).join("");
+
+  const unc = (r.unclassified || []).map(u =>
+    `<tr><td>${esc(u.error)}</td><td>${u.rows}</td><td>${esc(u.products.join(", "))}</td></tr>`).join("");
+
+  $("report").innerHTML = `
+    <div class="tiles">
+      <div class="tile"><b>${s.rows.toLocaleString()}</b><span>failed rows</span></div>
+      <div class="tile"><b>${s.groups}</b><span>problems (groups)</span></div>
+      <div class="tile"><b>${s.jiras_to_create}</b><span>new Jiras</span></div>
+      <div class="tile"><b>${s.jiras_updated}</b><span>existing Jiras updated</span></div>
+      <div class="tile"><b>${s.ai_calls}</b><span>AI calls</span></div>
+      <div class="tile"><b>${r.seconds}s</b><span>processing time</span></div>
+    </div>
+    <div class="card">
+      <h2>${esc(r.event)} <span class="note">build ${esc(r.build || "-")} · image PI${esc(r.image)}${s.jira_dry_run ? " · Jira dry run" : ""}</span></h2>
+      <div class="bar">${bar}</div><div class="legend">${legend}</div>
+    </div>
+    <h2 style="font-size:16px;margin:20px 0 10px">Application issues — AI root cause</h2>
+    ${apps}
+    ${heal ? `<div class="card"><h2>Self-healing — object not found</h2>
+      <div class="note" style="margin-bottom:8px">Playwright re-scraped each page on image PI${esc(r.image)} and matched the
+        missing field against the page object model (label, type, row, id). Fixes are only <b>proposed</b> —
+        approve or reject them in the review queue. Status shown as at triage time.</div>
+      <div class="tablewrap"><table><thead><tr><th>Old id</th><th>Status</th><th>Proposed new id</th><th>Page / element</th>
+        <th>Score</th><th>Scripts affected</th><th>Note</th></tr></thead><tbody>${heal}</tbody></table></div></div>` : ""}
+    <div class="card">
+      <h2>Jiras (${jiras.length})</h2>
+      <div class="toolbar">
+        <select id="fType"><option value="">All types</option><option>Bug</option><option>Task</option></select>
+        <input id="fText" placeholder="Filter by text or priority…">
+      </div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Key</th><th>Action</th><th>Type</th><th>Priority</th><th>Summary (click for details)</th><th>Classification</th></tr></thead>
+        <tbody id="jiraBody">${jiraRows}</tbody>
+      </table></div>
+    </div>
+    ${(r.rule_suggestions || []).length ? `<div class="card"><h2>Suggested rules from analyst reclassifications</h2>
+      <div class="tablewrap"><table><thead><tr><th>Error</th><th>Rules said</th><th>Analysts said</th><th>Times</th></tr></thead><tbody>${
+        r.rule_suggestions.map(s => `<tr><td>${esc(s.error_example)}</td><td>${esc(s.from)}</td><td>${esc(s.to)}</td><td>${s.times}</td></tr>`).join("")
+      }</tbody></table></div><div class="note">Add these to rules.xlsx so future runs classify them correctly without manual changes.</div></div>` : ""}
+    ${unc ? `<div class="card"><h2>Errors with no rule — add them to rules.xlsx</h2>
+      <div class="tablewrap"><table><thead><tr><th>Error</th><th>Rows</th><th>Products</th></tr></thead><tbody>${unc}</tbody></table></div></div>` : ""}`;
+
+  const filter = () => {
+    const t = $("fType").value, q = $("fText").value.toLowerCase();
+    document.querySelectorAll("#jiraBody tr").forEach(tr => {
+      tr.style.display = (!t || tr.dataset.type === t) && (!q || tr.dataset.text.includes(q)) ? "" : "none";
+    });
+  };
+  $("fType").addEventListener("change", filter); $("fText").addEventListener("input", filter);
+
+  // analyst review on Application issues
+  document.querySelectorAll("form.fb").forEach(form => form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const msg = form.querySelector(".fbmsg"), f = new FormData(form);
+    const body = { fingerprint: form.dataset.fp, product: form.dataset.product, classification: form.dataset.cls,
+                   error: form.dataset.error, ai_suspect: form.dataset.suspect, event: r.event, image: r.image,
+                   analyst: $("reviewer").value.trim(), ...Object.fromEntries(f.entries()) };
+    msg.style.color = "var(--app)";
+    if (!body.analyst) { msg.textContent = "Enter your name in the Self-healing review box first."; return; }
+    if (!body.ai_verdict && !body.reclassify_to) { msg.textContent = "Choose a verdict or a new classification."; return; }
+    const res = await fetch("/triage/feedback", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                  body: JSON.stringify(body) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) { msg.textContent = out.detail || res.statusText; return; }
+    msg.style.color = "var(--ok)";
+    msg.textContent = `Saved (#${out.id}). The next run uses it before any AI call.`;
+  }));
+
+  // reclassify any Jira group
+  document.querySelectorAll("select.recls").forEach(sel => sel.addEventListener("change", async () => {
+    const msg = sel.parentElement.querySelector(".reclsmsg");
+    if (!sel.value) return;
+    const analyst = $("reviewer").value.trim();
+    msg.style.color = "var(--app)";
+    if (!analyst) { msg.textContent = "Enter your name first."; sel.value = ""; return; }
+    const res = await fetch("/triage/feedback", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fingerprint: sel.dataset.fp, classification: sel.dataset.cls, error: sel.dataset.error,
+                             product: sel.dataset.product, reclassify_to: sel.value, analyst, event: r.event, image: r.image }) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) { msg.textContent = out.detail || res.statusText; return; }
+    msg.style.color = "var(--ok)"; msg.textContent = "Saved — applies from the next run.";
+  }));
+}
+
+// ── self-healing review queue (human in the loop) ──────────────────────────
+const HEAL = { proposed: "p-amber", already_pending: "p-amber", already_approved: "p-green", already_rejected: "p-grey",
+               still_present: "p-grey", not_found: "p-red", ambiguous: "p-amber", not_in_pom: "p-grey",
+               error: "p-red", skipped: "p-grey", approved: "p-green", rejected: "p-grey", pending: "p-amber" };
+const HEAL_TEXT = { proposed: "fix proposed", already_pending: "awaiting review", already_approved: "approved earlier",
+                    already_rejected: "rejected — investigate",
+                    not_found: "needs investigation", ambiguous: "ambiguous", still_present: "id still on page",
+                    not_in_pom: "not in POM" };
+try { $("reviewer").value = localStorage.getItem("triage.reviewer") || ""; } catch {}
+$("reviewer").addEventListener("input", () => { try { localStorage.setItem("triage.reviewer", $("reviewer").value); } catch {} });
+
+async function loadQueue() {
+  const all = await getJSON("/selfheal/proposals").catch(() => []);
+  const pending = all.filter(p => p.status === "pending");
+  const recent = all.filter(p => p.status !== "pending").slice(0, 5);
+  $("pendingCount").style.display = pending.length ? "" : "none";
+  $("pendingCount").textContent = `${pending.length} pending`;
+  const item = (p, actions) => `
+    <div style="border-top:1px solid var(--line);padding:10px 0">
+      <div><b>#${p.id}</b> ${esc(p.page)} · <small>${esc(p.element)}</small>
+        ${actions ? "" : `<span class="pill ${HEAL[p.status]}">${esc(p.status)}</span>`}</div>
+      <div class="quote">${esc(p.old_id)}  →  ${esc(p.new_id)}</div>
+      <small>label "${esc(p.new_label)}" · score ${p.score} · image PI${p.image} ·
+        ${p.scripts.length} script(s): ${esc(p.scripts.join(", ") || "-")}</small>
+      ${actions ? `<div style="display:flex;gap:8px;margin-top:8px">
+          <button class="primary" style="margin:0" data-act="approve" data-id="${p.id}">Approve</button>
+          <button class="ghost" data-act="reject" data-id="${p.id}">Reject</button></div>`
+        : `<div><small>${esc(p.decided_by)} · ${esc((p.decided_at || "").replace("T", " "))}${p.note ? " · " + esc(p.note) : ""}
+           ${p.status === "approved" ? " · applied to " + p.applied_files.length + " file(s)" : ""}</small></div>`}
+    </div>`;
+  $("queue").innerHTML = (pending.map(p => item(p, true)).join("") || `<div class="note">No pending proposals.</div>`) +
+    (recent.length ? `<div class="label">Recently decided</div>${recent.map(p => item(p, false)).join("")}` : "");
+  document.querySelectorAll("#queue button[data-act]").forEach(b => b.addEventListener("click", () => decide(+b.dataset.id, b.dataset.act)));
+}
+
+async function decide(id, action) {
+  const by = $("reviewer").value.trim();
+  if (!by) { $("reviewer").focus(); $("reviewer").placeholder = "Enter your name first"; return; }
+  let note = "";
+  if (action === "approve") {
+    const p = (await getJSON("/selfheal/proposals")).find(x => x.id === id);
+    if (!confirm(`Approve #${id}?\n\n${p.old_id} → ${p.new_id}\nPage ${p.page}, element ${p.element}\n\n` +
+                 `This updates the page object model and ${p.scripts.length} script(s). Originals are backed up.`)) return;
+  } else {
+    note = prompt(`Reject #${id} — reason (optional):`, "") ?? null;
+    if (note === null) return;
+  }
+  const r = await fetch(`/selfheal/proposals/${id}/${action}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ by, note }) });
+  if (!r.ok) alert((await r.json().catch(() => ({}))).detail || r.statusText);
+  loadQueue();
+}
+
+// ── start ──────────────────────────────────────────────────────────────────
+loadHealth();
+loadQueue();
+loadEvents().then(async () => {
+  const first = document.querySelector("#events li[data-ev]");
+  if (first) openEvent(first.dataset.ev);
+  const s = await getJSON("/triage/status").catch(() => null);
+  if (s && s.status === "running") { $("run").disabled = true; pollStatus(); }
+});
+</script>
+</body>
+</html>

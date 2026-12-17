@@ -1,0 +1,13 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "selfheal-capture-pi55",
+      "type": "process",
+      "command": "${workspaceFolder}/../../.venv/Scripts/python.exe",
+      "args": ["-m", "triage.selfheal", "capture", "--image", "55"],
+      "options": { "cwd": "${workspaceFolder}", "env": { "PYTHONIOENCODING": "utf-8" } },
+      "problemMatcher": []
+    }
+  ]
+}

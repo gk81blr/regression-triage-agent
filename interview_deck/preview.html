@@ -1,0 +1,89 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&family=Inter:wght@400;600&display=swap"><style>html,body{margin:0;background:#888}section{position:relative;width:1920px;height:1080px;box-sizing:border-box;overflow:hidden}aside{display:none}
+:root {
+  --ink: #16302D; --text: #3F4B57; --bg: #F3EFE6; --card: #FDFBF6;
+  --teal: #0F766E; --teal-soft: #DCEFEA; --amber: #9A4A06; --amber-soft: #FBE9CF; --line: #E2DACB;
+}
+section { padding: 128px 128px 160px; background: var(--bg); font-family: 'Inter', Arial, sans-serif; color: var(--text); }
+.title { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 64px; line-height: 1.1; color: var(--ink); margin: 0 0 36px; font-weight: 700; }
+.cols { display: flex; gap: 48px; }
+.phase { flex: 1; background: var(--card); border: 2px solid var(--line); border-radius: 20px; padding: 36px 40px; display: flex; flex-direction: column; }
+.phase.after { border-top: 8px solid var(--amber); }
+.phase.before { border-top: 8px solid var(--teal); }
+.eyebrow { font-size: 24px; font-weight: 600; letter-spacing: 0.08em; margin: 0; }
+.before .eyebrow { color: var(--teal); }
+.after .eyebrow { color: var(--amber); }
+.phase h3 { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 40px; line-height: 1.1; color: var(--ink); margin: 4px 0 4px; }
+.lead { font-size: 24px; margin: 0 0 18px; }
+.box { background: var(--teal-soft); border-radius: 14px; padding: 18px 24px; margin-bottom: 18px; }
+.after .box { background: var(--amber-soft); }
+.box-title { font-size: 24px; font-weight: 600; color: var(--ink); margin: 0 0 6px; }
+.phase ul { margin: 0; padding-left: 28px; }
+.phase li { font-size: 24px; line-height: 1.35; }
+.label { font-size: 24px; font-weight: 600; color: var(--ink); margin: 0 0 6px; }
+.gap-note { font-size: 24px; font-weight: 600; color: var(--teal); margin: 8px 0 0; }
+.pointer { margin-top: auto; background: var(--ink); color: #F3EFE6; border-radius: 12px; padding: 14px 22px; font-size: 24px; font-weight: 600; }
+.footer { position: absolute; left: 128px; bottom: 64px; width: 1664px; margin: 0; font-size: 24px; color: var(--ink); text-align: center; }
+.footer b { color: var(--teal); }
+.phase, .footer { animation: rise 0.5s ease-out both; }
+.phase.after { animation-delay: 0.15s; }
+.footer { animation-delay: 0.3s; }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+/* three-stage implementation slide */
+.stages { display: flex; gap: 32px; }
+.stage { flex: 1; background: var(--card); border: 2px solid var(--line); border-radius: 20px; padding: 32px 32px; display: flex; flex-direction: column; animation: rise 0.5s ease-out both; }
+.stage.now { border-top: 8px solid #6B7280; }
+.stage.next { border-top: 8px solid var(--teal); animation-delay: 0.15s; }
+.stage.qa { border-top: 8px solid var(--amber); animation-delay: 0.3s; }
+.stage .eyebrow { color: var(--text); }
+.stage.next .eyebrow { color: var(--teal); }
+.stage.qa .eyebrow { color: var(--amber); }
+.stage h3 { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 36px; line-height: 1.15; color: var(--ink); margin: 6px 0 16px; }
+.stage ul { margin: 0; padding-left: 26px; }
+.stage li { font-size: 24px; line-height: 1.35; margin-bottom: 8px; }
+.stage .note { margin: auto 0 0; padding-top: 14px; border-top: 2px solid var(--line); font-size: 24px; font-weight: 600; color: var(--ink); }
+.stage.qa .note { color: var(--amber); }
+.subtitle { font-size: 28px; color: var(--text); margin: -24px 0 32px; }
+</style></head><body>
+<section id="lifecycle">
+<h2 class="title">QA in payroll configuration</h2>
+<p class="subtitle">Before go-live: implementing a new client, today and in three years</p>
+<div class="stages">
+<div class="stage now">
+<p class="eyebrow">TODAY</p>
+<h3>QA proves the setup by hand</h3>
+<ul>
+<li>Configuration checked against the FDD</li>
+<li>Migration: counts, totals and balances match</li>
+<li>Parallel run, 2–3 cycles: every variance explained</li>
+<li>Known country: reuse its data · New country: build it first</li>
+</ul>
+<p class="note">Manual and Excel-heavy</p>
+</div>
+<div class="stage next">
+<p class="eyebrow">NEXT 3 YEARS</p>
+<h3>Onboarding changes</h3>
+<ul>
+<li>Guided setup, like Oracle Fusion’s Functional Setup Manager</li>
+<li>AI reads the client’s tables and files</li>
+<li>AI suggests mappings and configuration</li>
+<li>Consultant reviews instead of building</li>
+</ul>
+<p class="note">Less manual effort, not less accountability</p>
+</div>
+<div class="stage qa">
+<p class="eyebrow">QA THEN</p>
+<h3>QA becomes the trust layer</h3>
+<ul>
+<li>Evals score what the AI suggests</li>
+<li>Golden sets per country, owned by QA</li>
+<li>Guardrails: what AI may apply alone</li>
+<li>Security: masked data, audit trail</li>
+<li>Shadow run, the AI-era parallel run</li>
+</ul>
+<p class="note">Same discipline, new way of working</p>
+</div>
+</div>
+<p class="footer"><b>AI</b> suggests  ·  <b>Automation</b> verifies  ·  <b>Humans</b> approve</p>
+<aside>Today, before go-live, QA proves the client setup by hand: configuration against the FDD, migration checks, and a parallel run of two to three cycles where every difference is explained. A country we already support reuses its data set; a new country needs one built first. In three years onboarding will look different: guided setup, like Oracle Fusion’s Functional Setup Manager, and AI that reads the client’s tables and files and suggests the mappings and configuration. The consultant reviews instead of building. That means less manual effort, not less accountability, because payroll is money, tax and law. So QA becomes the trust layer: build evals that score the AI’s suggestions, own the golden sets per country, set the guardrails for what AI may apply on its own, check security and privacy, and run shadow runs, which is the parallel run we already know. The way we work changes; the discipline stays.</aside>
+</section>
+</body></html>

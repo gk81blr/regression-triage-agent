@@ -1,0 +1,7 @@
+{
+  "pages": {
+    "GP_PIN": "file:///{pages_dir}/pi{image}/GP_PIN.html",
+    "GP_PYE_OVRD": "file:///{pages_dir}/pi{image}/GP_PYE_OVRD.html"
+  },
+  "_note": "Real PeopleSoft: e.g. https://<host>/psc/ps/EMPLOYEE/HRMS/c/<MENU>.<COMPONENT>.GBL (one URL per image environment). {image} and {pages_dir} are filled in automatically."
+}

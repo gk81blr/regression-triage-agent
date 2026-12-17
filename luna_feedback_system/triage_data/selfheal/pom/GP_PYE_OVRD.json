@@ -1,0 +1,63 @@
+{
+  "page": "GP_PYE_OVRD",
+  "created_image": 55,
+  "elements": {
+    "payee_id": {
+      "id": "GP_PYE_OVRD_EMPLID$0",
+      "name": "GP_PYE_OVRD_EMPLID$0",
+      "tag": "input",
+      "type": "text",
+      "label": "Payee ID",
+      "title": "",
+      "row": "0",
+      "verified_image": 55,
+      "verified_at": "2026-11-11T14:06:06"
+    },
+    "earnings_code": {
+      "id": "GP_PYE_OVRD_ERN_CD$0",
+      "name": "GP_PYE_OVRD_ERN_CD$0",
+      "tag": "input",
+      "type": "text",
+      "label": "Earnings Code",
+      "title": "",
+      "row": "0",
+      "verified_image": 55,
+      "verified_at": "2026-11-11T14:06:06"
+    },
+    "amount": {
+      "id": "GP_PYE_OVRD_AMOUNT$0",
+      "name": "GP_PYE_OVRD_AMOUNT$0",
+      "tag": "input",
+      "type": "text",
+      "label": "Amount",
+      "title": "",
+      "row": "0",
+      "verified_image": 55,
+      "verified_at": "2026-11-11T14:06:06"
+    },
+    "active": {
+      "id": "GP_PYE_OVRD_OLD_FLAG$0",
+      "name": "GP_PYE_OVRD_OLD_FLAG$0",
+      "tag": "input",
+      "type": "checkbox",
+      "label": "Active",
+      "title": "",
+      "row": "0",
+      "verified_image": 55,
+      "verified_at": "2026-11-11T14:06:06"
+    },
+    "save": {
+      "id": "#ICSave",
+      "name": "#ICSave",
+      "tag": "input",
+      "type": "button",
+      "label": "Save",
+      "title": "",
+      "row": "",
+      "verified_image": 55,
+      "verified_at": "2026-11-11T14:06:06"
+    }
+  },
+  "captured_image": 55,
+  "captured_at": "2026-11-11T14:06:06"
+}

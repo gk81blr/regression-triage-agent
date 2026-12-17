@@ -1,0 +1,84 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "1. Triage: run sample event",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "triage.pipeline",
+      "args": ["triage_data/sample_events/R1_PI56_210626.xlsx"],
+      "cwd": "${workspaceFolder}",
+      "env": { "PYTHONIOENCODING": "utf-8" },
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "2. API server (open http://localhost:8001/docs)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["api:app", "--port", "8001"],
+      "cwd": "${workspaceFolder}",
+      "env": { "PYTHONIOENCODING": "utf-8" },
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "3. Triage: regenerate sample data",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/make_triage_sample.py",
+      "cwd": "${workspaceFolder}",
+      "env": { "PYTHONIOENCODING": "utf-8" },
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "4. Triage: cleanup image 56 (dry run)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "triage.cleanup",
+      "args": ["--image", "56"],
+      "cwd": "${workspaceFolder}",
+      "env": { "PYTHONIOENCODING": "utf-8" },
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "5. Self-heal: reset sample + build page object model (pi55)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/make_selfheal_sample.py",
+      "cwd": "${workspaceFolder}",
+      "env": { "PYTHONIOENCODING": "utf-8" },
+      "console": "integratedTerminal",
+      "postDebugTask": "selfheal-capture-pi55"
+    },
+    {
+      "name": "6. Triage: self-heal sample event",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "triage.pipeline",
+      "args": ["triage_data/sample_events/R1_PI56_150726_selfheal.xlsx"],
+      "cwd": "${workspaceFolder}",
+      "env": { "PYTHONIOENCODING": "utf-8" },
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "7. AI evaluation (DeepEval, 3 runs per case)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "evals.harness",
+      "args": ["--repeats", "3"],
+      "cwd": "${workspaceFolder}",
+      "env": { "PYTHONIOENCODING": "utf-8" },
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "8. AI quality gate (pytest + DeepEval)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["evals", "-v"],
+      "cwd": "${workspaceFolder}",
+      "env": { "PYTHONIOENCODING": "utf-8", "RUN_AI_EVALS": "1" },
+      "console": "integratedTerminal"
+    }
+  ]
+}

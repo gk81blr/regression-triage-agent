@@ -1,0 +1,4 @@
+PeopleSoft Global Payroll  GPPDPRUN  Process Instance 77120  Image 56
+Process List: GPIN_F24Q_PL
+ERROR: Element TDS_ADJ_AMT not resolved for payee EMPLID=IN00902 in formula GPIN_TDS_RULE
+GPPDPRUN ended with status: No Success. 388 payees in error.
